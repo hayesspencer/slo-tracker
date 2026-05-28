@@ -1,0 +1,31 @@
+# Example SLOs for the observability-stack-demo (sibling repo).
+# That stack exposes http_requests_total{service="demo-app",status="2xx|5xx"}.
+#
+# Run the stack first:
+#   docker compose -f ../observability-stack-demo/docker-compose.yml up -d
+# Then:
+#   slo-tracker report -c examples/slo.yaml
+#   slo-tracker check  -c examples/slo.yaml
+
+prometheus_url: http://localhost:9090
+
+slos:
+  - name: availability
+    description: "demo-app: fraction of requests that are not 5xx"
+    objective: 0.99
+    window_days: 30
+    good_query: 'sum(rate(http_requests_total{service="demo-app",status!="5xx"}[{window}]))'
+    total_query: 'sum(rate(http_requests_total{service="demo-app"}[{window}]))'
+    burn_alerts:
+      - { name: fast-burn, window: 5m,  threshold: 14.4 }
+      - { name: slow-burn, window: 1h,  threshold: 3.0 }
+
+  - name: latency
+    description: "demo-app: fraction of requests served under 1s (excludes /api/slow by design)"
+    objective: 0.95
+    window_days: 30
+    good_query: 'sum(rate(http_request_duration_seconds_bucket{service="demo-app",le="1.0"}[{window}]))'
+    total_query: 'sum(rate(http_request_duration_seconds_count{service="demo-app"}[{window}]))'
+    burn_alerts:
+      - { name: fast-burn, window: 5m, threshold: 14.4 }
+      - { name: slow-burn, window: 1h, threshold: 3.0 }
